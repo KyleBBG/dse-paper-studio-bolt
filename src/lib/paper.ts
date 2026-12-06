@@ -1,0 +1,172 @@
+export type BlockType = "section" | "short" | "mc" | "tf" | "cloze";
+export type Choice = "A" | "B" | "C" | "D";
+export type Truth = "T" | "F" | "NG";
+export interface Statement {
+  id: string;
+  text: string;
+  answer: Truth;
+}
+export interface Block {
+  id: string;
+  type: BlockType;
+  text: string;
+  marks: number;
+  lines: number;
+  answer: string;
+  options: string[];
+  correct: Choice;
+  statements: Statement[];
+}
+export interface ReadingText {
+  id: string;
+  title: string;
+  body: string;
+}
+export interface PaperSettings {
+  title: string;
+  part: "A" | "B1" | "B2";
+  instruction: string;
+  code: string;
+}
+export const labels: Record<BlockType, string> = {
+  section: "Section divider",
+  short: "Short answer",
+  mc: "Multiple choice",
+  tf: "True / False / Not Given",
+  cloze: "Summary cloze",
+};
+export const choices: Choice[] = ["A", "B", "C", "D"];
+export const truths: Truth[] = ["T", "F", "NG"];
+export function roman(n: number): string {
+  const values: [number, string][] = [
+    [1000, "m"],
+    [900, "cm"],
+    [500, "d"],
+    [400, "cd"],
+    [100, "c"],
+    [90, "xc"],
+    [50, "l"],
+    [40, "xl"],
+    [10, "x"],
+    [9, "ix"],
+    [5, "v"],
+    [4, "iv"],
+    [1, "i"],
+  ];
+  let result = "";
+  for (const [value, symbol] of values) {
+    while (n >= value) {
+      result += symbol;
+      n -= value;
+    }
+  }
+  return result;
+}
+export function parseCloze(text: string): { text: string; answer: boolean; number: number }[] {
+  let number = 0;
+  return text
+    .split(/(\[[^\]]+\])/g)
+    .filter(Boolean)
+    .map((part) => {
+      const answer = part.startsWith("[") && part.endsWith("]");
+      if (answer) number++;
+      return { text: answer ? part.slice(1, -1) : part, answer, number };
+    });
+}
+export function numberBlocks(blocks: Block[]): { block: Block; number: number }[] {
+  let number = 0;
+  return blocks.map((block) => ({ block, number: block.type === "section" ? 0 : ++number }));
+}
+export function answerLines(value: number): number {
+  return Math.min(5, Math.max(1, Math.round(value) || 1));
+}
+export function packPages(heights: number[], first: number, following: number): number[][] {
+  const pages: number[][] = [[]];
+  let used = 0;
+  heights.forEach((height, index) => {
+    const capacity = pages.length === 1 ? first : following;
+    if (used + height > capacity && (pages.at(-1)?.length ?? 0) > 0) {
+      pages.push([]);
+      used = 0;
+    }
+    pages.at(-1)?.push(index);
+    used += height;
+  });
+  return pages;
+}
+export function createBlock(type: BlockType): Block {
+  return {
+    id: crypto.randomUUID(),
+    type,
+    text:
+      type === "section"
+        ? "Text 2"
+        : type === "cloze"
+          ? "Complete the summary below.\nThe writer describes a [traditional] way of life."
+          : "Enter your question here.",
+    marks: type === "section" ? 0 : 1,
+    lines: 2,
+    answer: "",
+    options: ["Option A", "Option B", "Option C", "Option D"],
+    correct: "A",
+    statements: [{ id: crypto.randomUUID(), text: "Enter a statement here.", answer: "T" }],
+  };
+}
+const base: Omit<Block, "id" | "type" | "text"> = {
+  marks: 1,
+  lines: 2,
+  answer: "",
+  options: ["", "", "", ""],
+  correct: "A",
+  statements: [],
+};
+export const initialBlocks: Block[] = [
+  { ...base, id: "section-1", type: "section", text: "Text 1", marks: 0 },
+  {
+    ...base,
+    id: "q1",
+    type: "short",
+    text: "According to paragraph 1, give two reasons why traditional wet markets remain popular in Hong Kong.",
+    marks: 2,
+    answer: "They offer fresh produce and a sense of community.",
+  },
+  {
+    ...base,
+    id: "q2",
+    type: "mc",
+    text: "What does the phrase “a disappearing art” in paragraph 2 refer to?",
+    options: [
+      "Shopping at supermarkets",
+      "The skill of choosing fresh ingredients",
+      "Cooking with modern appliances",
+      "Growing vegetables at home",
+    ],
+    correct: "B",
+  },
+  {
+    ...base,
+    id: "q3",
+    type: "tf",
+    text: "Decide whether the following statements are True (T), False (F) or Not Given (NG).",
+    marks: 3,
+    statements: [
+      { id: "s1", text: "Wet markets are only visited by older residents.", answer: "F" },
+      { id: "s2", text: "Some stallholders have worked in the market for decades.", answer: "T" },
+      { id: "s3", text: "All wet markets will close within the next five years.", answer: "NG" },
+    ],
+  },
+  {
+    ...base,
+    id: "q4",
+    type: "cloze",
+    text: "Complete the summary below using words from the text.\nHong Kong’s wet markets are more than places to buy food. They are an important part of the city’s [heritage]. Stallholders build strong [relationships] with their customers, passing on knowledge from one [generation] to the next.",
+    marks: 3,
+  },
+];
+export const initialTexts: ReadingText[] = [
+  {
+    id: "text-1",
+    title: "The heartbeat of a neighbourhood",
+    body: "Before the city wakes, Hong Kong’s wet markets are already alive. Under fluorescent lights, stallholders arrange glistening fish, stack leafy vegetables and greet familiar faces. For generations, these markets have offered more than fresh produce at reasonable prices. They have provided a sense of community in a city that never stops changing.\n\nChoosing the freshest ingredients is a skill learned over years. A customer might gently press a melon, examine the eyes of a fish or ask a stallholder which vegetables are in season. Yet some people now call this knowledge “a disappearing art”. As supermarkets and online deliveries become more convenient, fewer young people have the chance to learn it.\n\nAt a market in Sham Shui Po, Mrs Chan has sold vegetables for more than thirty years. She remembers what her regular customers like and often sets aside their favourites. “They are not just customers,” she says. “They are neighbours.” These relationships make the market a meeting place as much as a place of business.\n\nA new generation is beginning to recognise the value of these spaces. Young chefs visit markets to discover local ingredients, while community groups organise tours to share their stories. Rather than treating wet markets as relics of the past, they see them as a living part of Hong Kong’s heritage.\n\nThe future of wet markets remains uncertain. But preserving them is about more than protecting old buildings. It is about keeping the knowledge, relationships and everyday traditions that give a neighbourhood its heartbeat.",
+  },
+];
