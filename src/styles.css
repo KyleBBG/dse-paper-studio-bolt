@@ -171,6 +171,9 @@
   flex-direction: column;
   border-right: 1px solid var(--border);
   min-height: 0;
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+  padding-bottom: 80px;
 }
 .editor-heading {
   padding: 25px 24px 20px;
